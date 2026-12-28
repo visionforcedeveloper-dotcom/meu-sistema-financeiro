@@ -109,3 +109,19 @@
     @apply text-sm text-gray-500 dark:text-gray-400 font-medium;
   }
 }
+
+/* ── Ticker bolsa de valores ── */
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 30s linear infinite;
+}
+
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes ticker-scroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-33.333%); }
+}
