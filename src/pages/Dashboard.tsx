@@ -453,10 +453,16 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
             </div>
 
             {chartType === 'line' ? (
-              <ResponsiveContainer width="100%" height={300}>
+              <ResponsiveContainer width="100%" height={320}>
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+                  <XAxis
+                    dataKey="month"
+                    axisLine={false}
+                    tickLine={false}
+                    height={44}
+                    tick={(props) => <ExpenseTrendTick {...props} data={chartData} />}
+                  />
                   <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} width={48} />
                   <Tooltip
                     formatter={(v: number) => formatCurrency(v)}
@@ -470,10 +476,16 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <ResponsiveContainer width="100%" height={300}>
+              <ResponsiveContainer width="100%" height={320}>
                 <ComposedChart data={chartData} barGap={2}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+                  <XAxis
+                    dataKey="month"
+                    axisLine={false}
+                    tickLine={false}
+                    height={44}
+                    tick={(props) => <ExpenseTrendTick {...props} data={chartData} />}
+                  />
                   <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} width={48} />
                   <Tooltip
                     content={({ active, payload, label }) => {
@@ -776,6 +788,36 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
         </>
       )}
     </div>
+  )
+}
+
+// ── Tick customizado do eixo X com seta de tendência de despesas ─────────
+function ExpenseTrendTick(props: any) {
+  const { x, y, payload, index, data } = props
+  const current = data[index]?.expense ?? 0
+  const prev    = data[index - 1]?.expense ?? null
+
+  const diff = prev !== null ? current - prev : null
+  const up   = diff !== null && diff > 0
+  const down = diff !== null && diff < 0
+  const pct  = prev && prev > 0 ? Math.abs(((current - prev) / prev) * 100) : null
+
+  const arrowColor = up ? '#ef4444' : down ? '#22c55e' : '#6b7280'
+  const arrowLabel = up ? '▲' : down ? '▼' : '—'
+
+  return (
+    <g transform={`translate(${x},${y})`}>
+      {/* Nome do mês */}
+      <text x={0} y={0} dy={14} textAnchor="middle" fill="#6b7280" fontSize={11}>
+        {payload.value}
+      </text>
+      {/* Seta + percentual */}
+      {diff !== null && (
+        <text x={0} y={0} dy={28} textAnchor="middle" fill={arrowColor} fontSize={9} fontWeight="600">
+          {arrowLabel}{pct !== null ? ` ${pct.toFixed(0)}%` : ''}
+        </text>
+      )}
+    </g>
   )
 }
 
