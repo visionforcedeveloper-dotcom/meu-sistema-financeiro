@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useCallback } from 'react'
 import { useData } from '../context/DataContext'
 import {
   formatCurrency, isSameMonth, getCurrentMonth, getMonthNameFull, cn,
@@ -11,7 +11,7 @@ import {
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine,
-  AreaChart, Area,
+  AreaChart, Area, ComposedChart, Bar, Cell,
 } from 'recharts'
 import EmptyState from '../components/EmptyState'
 import {
@@ -126,6 +126,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
   const { month, year: currentYear } = getCurrentMonth()
   const [selectedYear, setSelectedYear] = useState(currentYear)
   const [chartPeriod, setChartPeriod] = useState<'year' | 3 | 6 | 12>(12)
+  const [chartType, setChartType] = useState<'line' | 'candle'>('line')
 
   const availableYears = Array.from({ length: 7 }, (_, i) => currentYear - 3 + i)
 
@@ -259,6 +260,16 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
         </div>
       </div>
 
+      {/* ── Ticker estilo bolsa ── */}
+      <FinanceTicker
+        monthIncome={monthIncome}
+        monthExpense={monthExpense}
+        monthBalance={monthBalance}
+        billsPending={billsPending}
+        billsOverdue={billsOverdue}
+        prevData={prevData}
+      />
+
       {!hasData ? (
         <div className="card">
           <EmptyState
@@ -361,11 +372,50 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
             </div>
           </div>
 
-          {/* ── Gráfico Receita × Despesas × Sobra (linhas) ── */}
+          {/* ── Gráfico Receita × Despesas × Sobra ── */}
           <div className="card">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <h3 className="font-semibold text-base">Receita × Despesas × Sobra</h3>
               <div className="flex items-center gap-2 flex-wrap">
+
+                {/* Tipo de gráfico */}
+                <div className="flex rounded-lg bg-gray-100 dark:bg-gray-800 p-0.5 text-xs font-medium">
+                  <button
+                    onClick={() => setChartType('line')}
+                    className={cn(
+                      'flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all',
+                      chartType === 'line'
+                        ? 'bg-white dark:bg-gray-700 shadow text-gray-900 dark:text-white'
+                        : 'text-gray-500 dark:text-gray-400',
+                    )}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <polyline points="1,11 4,6 7,8 10,3 13,5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+                    </svg>
+                    Linha
+                  </button>
+                  <button
+                    onClick={() => setChartType('candle')}
+                    className={cn(
+                      'flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all',
+                      chartType === 'candle'
+                        ? 'bg-white dark:bg-gray-700 shadow text-gray-900 dark:text-white'
+                        : 'text-gray-500 dark:text-gray-400',
+                    )}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <rect x="2" y="4" width="3" height="6" rx="0.5" fill="#22c55e"/>
+                      <line x1="3.5" y1="2" x2="3.5" y2="4" stroke="#22c55e" strokeWidth="1.2"/>
+                      <line x1="3.5" y1="10" x2="3.5" y2="12" stroke="#22c55e" strokeWidth="1.2"/>
+                      <rect x="9" y="5" width="3" height="5" rx="0.5" fill="#ef4444"/>
+                      <line x1="10.5" y1="3" x2="10.5" y2="5" stroke="#ef4444" strokeWidth="1.2"/>
+                      <line x1="10.5" y1="10" x2="10.5" y2="12" stroke="#ef4444" strokeWidth="1.2"/>
+                    </svg>
+                    Vela
+                  </button>
+                </div>
+
+                {/* Período */}
                 <div className="flex rounded-lg bg-gray-100 dark:bg-gray-800 p-0.5 text-xs font-medium">
                   {([
                     { value: 3,      label: '3 meses' },
@@ -401,28 +451,59 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
                 </div>
               </div>
             </div>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={chartData}>
-                <defs>
-                  <linearGradient id="gIncome" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#22c55e" stopOpacity={0.15}/>
-                    <stop offset="95%" stopColor="#22c55e" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} width={48} />
-                <Tooltip
-                  formatter={(v: number) => formatCurrency(v)}
-                  contentStyle={{ backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '12px', fontSize: '12px', color: '#f9fafb' }}
-                  labelStyle={{ color: '#9ca3af', marginBottom: 4 }}
-                />
-                <ReferenceLine y={0} stroke="#374151" />
-                <Line type="monotone" dataKey="income" name="Receita" stroke="#22c55e" strokeWidth={2.5} dot={{ r: 3, fill: '#22c55e', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
-                <Line type="monotone" dataKey="expense" name="Despesas" stroke="#ef4444" strokeWidth={2.5} dot={{ r: 3, fill: '#ef4444', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
-                <Line type="monotone" dataKey="balance" name="Sobra" stroke="#6366f1" strokeWidth={2.5} strokeDasharray="5 3" dot={{ r: 3, fill: '#6366f1', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
-              </LineChart>
-            </ResponsiveContainer>
+
+            {chartType === 'line' ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} width={48} />
+                  <Tooltip
+                    formatter={(v: number) => formatCurrency(v)}
+                    contentStyle={{ backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '12px', fontSize: '12px', color: '#f9fafb' }}
+                    labelStyle={{ color: '#9ca3af', marginBottom: 4 }}
+                  />
+                  <ReferenceLine y={0} stroke="#374151" />
+                  <Line type="monotone" dataKey="income"  name="Receita"  stroke="#22c55e" strokeWidth={2.5} dot={{ r: 3, fill: '#22c55e', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
+                  <Line type="monotone" dataKey="expense" name="Despesas" stroke="#ef4444" strokeWidth={2.5} dot={{ r: 3, fill: '#ef4444', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
+                  <Line type="monotone" dataKey="balance" name="Sobra"    stroke="#6366f1" strokeWidth={2.5} strokeDasharray="5 3" dot={{ r: 3, fill: '#6366f1', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <ComposedChart data={chartData} barGap={2}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} width={48} />
+                  <Tooltip
+                    content={({ active, payload, label }) => {
+                      if (!active || !payload?.length) return null
+                      return (
+                        <div style={{ backgroundColor: '#111827', border: '1px solid #374151', borderRadius: 12, padding: '10px 14px', fontSize: 12, color: '#f9fafb' }}>
+                          <p style={{ color: '#9ca3af', marginBottom: 6 }}>{label}</p>
+                          {payload.map((p) => (
+                            <p key={p.name} style={{ color: p.color, marginBottom: 2 }}>
+                              {p.name}: {formatCurrency(Number(p.value))}
+                            </p>
+                          ))}
+                        </div>
+                      )
+                    }}
+                  />
+                  <ReferenceLine y={0} stroke="#374151" />
+                  {/* Vela de receita */}
+                  <Bar dataKey="income" name="Receita" barSize={10} radius={[3, 3, 0, 0]}>
+                    {chartData.map((_, i) => <Cell key={i} fill="#22c55e" fillOpacity={0.85} />)}
+                  </Bar>
+                  {/* Vela de despesa */}
+                  <Bar dataKey="expense" name="Despesas" barSize={10} radius={[3, 3, 0, 0]}>
+                    {chartData.map((_, i) => <Cell key={i} fill="#ef4444" fillOpacity={0.85} />)}
+                  </Bar>
+                  {/* Linha de sobra */}
+                  <Line type="monotone" dataKey="balance" name="Sobra" stroke="#6366f1" strokeWidth={2} strokeDasharray="5 3" dot={{ r: 3, fill: '#6366f1', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            )}
           </div>
 
           {/* ── Gráfico Gastos × Sobra (área) ── */}
@@ -694,6 +775,120 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+// ── Ticker estilo bolsa de valores ────────────────────────────────────────
+interface TickerProps {
+  monthIncome: number
+  monthExpense: number
+  monthBalance: number
+  billsPending: number
+  billsOverdue: number
+  prevData: { income: number; expense: number; balance: number }
+}
+
+function FinanceTicker({ monthIncome, monthExpense, monthBalance, billsPending, billsOverdue, prevData }: TickerProps) {
+  const incomeDiff  = prevData.income  > 0 ? ((monthIncome  - prevData.income)  / prevData.income)  * 100 : 0
+  const expenseDiff = prevData.expense > 0 ? ((monthExpense - prevData.expense) / prevData.expense) * 100 : 0
+  const balanceDiff = prevData.balance !== 0 ? ((monthBalance - prevData.balance) / Math.abs(prevData.balance)) * 100 : 0
+
+  const items = [
+    {
+      label: 'RECEITA',
+      value: formatCurrency(monthIncome),
+      diff: incomeDiff,
+      positive: incomeDiff >= 0,
+      icon: '↑',
+      color: '#22c55e',
+    },
+    {
+      label: 'DESPESAS',
+      value: formatCurrency(monthExpense),
+      diff: expenseDiff,
+      positive: expenseDiff <= 0,
+      icon: '↓',
+      color: '#ef4444',
+    },
+    {
+      label: 'SOBRA',
+      value: formatCurrency(monthBalance),
+      diff: balanceDiff,
+      positive: monthBalance >= 0,
+      icon: monthBalance >= 0 ? '▲' : '▼',
+      color: monthBalance >= 0 ? '#6366f1' : '#ef4444',
+    },
+    {
+      label: 'A PAGAR',
+      value: formatCurrency(billsPending),
+      diff: null,
+      positive: billsPending === 0,
+      icon: '●',
+      color: '#f59e0b',
+    },
+    {
+      label: 'VENCIDAS',
+      value: formatCurrency(billsOverdue),
+      diff: null,
+      positive: billsOverdue === 0,
+      icon: '●',
+      color: billsOverdue > 0 ? '#a855f7' : '#22c55e',
+    },
+    {
+      label: 'SALDO MÊS',
+      value: (monthBalance >= 0 ? '+' : '') + formatCurrency(monthBalance),
+      diff: balanceDiff,
+      positive: monthBalance >= 0,
+      icon: monthBalance >= 0 ? '▲' : '▼',
+      color: monthBalance >= 0 ? '#22c55e' : '#ef4444',
+    },
+  ]
+
+  // Duplica para loop contínuo
+  const doubled = [...items, ...items, ...items]
+
+  return (
+    <div
+      className="relative overflow-hidden rounded-xl border border-white/8 py-2.5"
+      style={{ background: 'rgba(255,255,255,0.03)' }}
+    >
+      {/* Fade nas bordas */}
+      <div className="absolute left-0 top-0 bottom-0 w-16 z-10 pointer-events-none"
+        style={{ background: 'linear-gradient(to right, #0f1117, transparent)' }} />
+      <div className="absolute right-0 top-0 bottom-0 w-16 z-10 pointer-events-none"
+        style={{ background: 'linear-gradient(to left, #0f1117, transparent)' }} />
+
+      {/* Track animado */}
+      <div className="ticker-track flex gap-0">
+        {doubled.map((item, i) => (
+          <div key={i} className="flex items-center gap-3 px-6 border-r border-white/8 shrink-0">
+            {/* Label */}
+            <span className="text-[10px] font-bold tracking-widest text-gray-500">
+              {item.label}
+            </span>
+            {/* Valor */}
+            <span className="text-sm font-bold" style={{ color: item.color }}>
+              {item.value}
+            </span>
+            {/* Variação */}
+            {item.diff !== null && (
+              <span className={cn(
+                'flex items-center gap-0.5 text-xs font-semibold',
+                item.positive ? 'text-emerald-400' : 'text-red-400',
+              )}>
+                {item.positive ? '▲' : '▼'}
+                {Math.abs(item.diff).toFixed(1)}%
+              </span>
+            )}
+            {item.diff === null && (
+              <span className="text-xs" style={{ color: item.color }}>
+                {item.icon}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
