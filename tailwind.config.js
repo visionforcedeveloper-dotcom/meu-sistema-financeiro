@@ -50,6 +50,16 @@ export default {
       boxShadow: {
         card: '0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)',
         'card-hover': '0 4px 12px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06)',
+        modal: '0 25px 60px rgba(0,0,0,0.5), 0 10px 20px rgba(0,0,0,0.3)',
+      },
+      keyframes: {
+        'slide-up': {
+          from: { opacity: '0', transform: 'translateY(16px) scale(0.98)' },
+          to:   { opacity: '1', transform: 'translateY(0) scale(1)' },
+        },
+      },
+      animation: {
+        in: 'slide-up 0.2s ease-out',
       },
     },
   },

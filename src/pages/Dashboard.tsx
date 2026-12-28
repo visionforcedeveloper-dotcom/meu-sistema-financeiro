@@ -112,7 +112,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
 
   const { month, year: currentYear } = getCurrentMonth()
   const [selectedYear, setSelectedYear] = useState(currentYear)
-  const [chartPeriod, setChartPeriod] = useState<'year' | 3 | 6 | 12>('year')
+  const [chartPeriod, setChartPeriod] = useState<'year' | 3 | 6 | 12>(12)
 
   const availableYears = Array.from({ length: 7 }, (_, i) => currentYear - 3 + i)
 
@@ -181,7 +181,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
   const chartData = useMemo(() => {
     if (chartPeriod === 'year') return annualData
 
-    // Próximos N meses a partir do mês atual
+    // Próximos N meses a partir do mês atual (inclusive)
     const months = chartPeriod as number
     return Array.from({ length: months }, (_, i) => {
       const d = new Date(currentYear, (new Date().getMonth()) + i, 1)
@@ -194,7 +194,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
         income: data.income,
         expense: data.expense,
         balance: data.balance,
-        accumulated: 0, // não usado nesta view
+        accumulated: 0,
         isCurrent: m === month && y === currentYear,
         isFuture: y > currentYear || (y === currentYear && m > month),
         isPast: y < currentYear || (y === currentYear && m < month),
@@ -355,10 +355,10 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="flex rounded-lg bg-gray-100 dark:bg-gray-800 p-0.5 text-xs font-medium">
                   {([
-                    { value: 'year', label: `Ano ${selectedYear}` },
-                    { value: 3, label: '3 meses' },
-                    { value: 6, label: '6 meses' },
-                    { value: 12, label: '12 meses' },
+                    { value: 3,      label: '3 meses' },
+                    { value: 6,      label: '6 meses' },
+                    { value: 12,     label: '12 meses' },
+                    { value: 'year', label: 'Este ano' },
                   ] as { value: 'year' | 3 | 6 | 12; label: string }[]).map((p) => (
                     <button
                       key={String(p.value)}

@@ -16,41 +16,66 @@ export default function Modal({ open, onClose, title, children, size = 'md' }: M
     } else {
       document.body.style.overflow = ''
     }
-    return () => {
-      document.body.style.overflow = ''
-    }
+    return () => { document.body.style.overflow = '' }
   }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [open, onClose])
 
   if (!open) return null
 
   const sizeClasses = {
-    sm: 'max-w-md',
+    sm: 'max-w-sm',
     md: 'max-w-lg',
     lg: 'max-w-2xl',
     xl: 'max-w-4xl',
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
       />
+
+      {/* Panel */}
       <div
-        className={`relative w-full ${sizeClasses[size]} bg-white dark:bg-gray-900 rounded-2xl shadow-xl max-h-[90vh] flex flex-col`}
+        className={`
+          relative w-full ${sizeClasses[size]}
+          rounded-t-3xl sm:rounded-2xl
+          max-h-[95vh] sm:max-h-[90vh]
+          flex flex-col
+          shadow-2xl
+          animate-in
+        `}
+        style={{
+          background: 'linear-gradient(145deg, #161b2e 0%, #0f1117 100%)',
+          border: '1px solid rgba(255,255,255,0.08)',
+        }}
       >
-        {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800">
-            <h2 className="text-lg font-semibold">{title}</h2>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            >
-              <X size={20} />
-            </button>
-          </div>
-        )}
-        <div className="overflow-y-auto px-6 py-5 flex-1">{children}</div>
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pt-5 pb-4">
+          {title ? (
+            <h2 className="text-base font-semibold text-white">{title}</h2>
+          ) : (
+            /* drag handle on mobile */
+            <div className="sm:hidden mx-auto w-10 h-1 rounded-full bg-white/20" />
+          )}
+          <button
+            onClick={onClose}
+            className="ml-auto p-1.5 rounded-lg text-gray-500 hover:text-gray-200 hover:bg-white/10 transition-all"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="overflow-y-auto px-5 pb-6 flex-1">{children}</div>
       </div>
     </div>
   )
