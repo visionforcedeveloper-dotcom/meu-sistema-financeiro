@@ -682,6 +682,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
       : String(new Date(transaction?.date || todayISO()).getDate()),
   )
   const [recurringEndDate, setRecurringEndDate] = useState(linkedRecurring?.end_date || '')
+  const [recurringStartDate, setRecurringStartDate] = useState(linkedRecurring?.start_date || transaction?.date || todayISO())
   const [autoPay, setAutoPay] = useState(linkedRecurring?.auto_pay ?? false)
 
   const [saving, setSaving] = useState(false)
@@ -724,7 +725,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
         type: 'expense',
         period: recurringPeriod,
         due_day: dueDayInt,
-        start_date: linkedRecurring?.start_date || date,
+        start_date: recurringStartDate || linkedRecurring?.start_date || date,
         end_date: recurringEndDate || null,
         auto_pay: autoPay,
         category_id: categoryId || null,
@@ -909,29 +910,58 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
                 </div>
               </div>
 
-              <div>
-                <label className="label">
-                  Data final
-                  <span className="text-xs text-gray-500 font-normal ml-1">(quando para de se repetir)</span>
-                </label>
-                <div className="flex items-center gap-2">
+              {/* Início e Fim lado a lado */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label">
+                    Data de início
+                  </label>
                   <input
                     type="date"
-                    value={recurringEndDate}
-                    onChange={(e) => setRecurringEndDate(e.target.value)}
-                    className="input flex-1"
+                    value={recurringStartDate}
+                    onChange={(e) => setRecurringStartDate(e.target.value)}
+                    className="input"
                   />
-                  {recurringEndDate && (
-                    <button
-                      type="button"
-                      onClick={() => setRecurringEndDate('')}
-                      className="text-xs text-gray-500 hover:text-red-400 whitespace-nowrap transition-colors"
-                    >
-                      Limpar
-                    </button>
-                  )}
+                </div>
+                <div>
+                  <label className="label">
+                    Data de fim
+                    <span className="text-xs text-gray-500 font-normal ml-1">(opcional)</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="date"
+                      value={recurringEndDate}
+                      onChange={(e) => setRecurringEndDate(e.target.value)}
+                      className="input flex-1"
+                    />
+                    {recurringEndDate && (
+                      <button
+                        type="button"
+                        onClick={() => setRecurringEndDate('')}
+                        className="text-xs text-gray-500 hover:text-red-400 whitespace-nowrap transition-colors"
+                      >
+                        Limpar
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
+
+              {/* Resumo do período */}
+              {(recurringStartDate || recurringEndDate) && (
+                <div className="flex items-center gap-2 text-xs text-gray-400 bg-white/5 rounded-xl px-3 py-2">
+                  <span>📅</span>
+                  <span>
+                    {recurringStartDate
+                      ? `Começa em ${new Date(recurringStartDate + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })}`
+                      : 'Início indefinido'}
+                    {recurringEndDate
+                      ? ` · Termina em ${new Date(recurringEndDate + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })}`
+                      : ' · Sem data de fim'}
+                  </span>
+                </div>
+              )}
 
               {/* Pagamento automático */}
               <div className={cn(

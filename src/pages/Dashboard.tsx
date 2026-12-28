@@ -60,10 +60,16 @@ function buildMonthData(
     return { income: 0, expense: 0, balance: 0 }
   }
 
-  // Mês futuro → sempre projeta pelos recorrentes (ignora transações avulsas futuras)
+  // Mês futuro → projeta recorrentes + transações avulsas já lançadas
   if (isFuture) {
     let projIncome = 0
     let projExpense = 0
+
+    // 1. Transações avulsas já lançadas para este mês futuro
+    projIncome += realIncome
+    projExpense += realExpense
+
+    // 2. Recorrentes ativas neste mês (evita duplicar com as já lançadas)
     for (const rec of recurringTransactions) {
       const recEnd = rec.end_date ? parseISO(rec.end_date) : null
       if (recEnd && isBefore(endOfMonth(recEnd), monthStart)) continue
@@ -71,10 +77,17 @@ function buildMonthData(
         const recStart = parseISO(rec.start_date)
         if ((recStart.getMonth() + 1) !== m) continue
       }
+      // Pula se já existe uma transação real vinculada a este recorrente neste mês
+      const alreadyLaunched = transactions.some(
+        (t) => t.recurring_id === rec.id && isSameMonth(t.date, m, y)
+      )
+      if (alreadyLaunched) continue
+
       const amount = rec.period === 'weekly' ? rec.amount * 4 : rec.amount
       if (rec.type === 'income') projIncome += amount
       if (rec.type === 'expense') projExpense += amount
     }
+
     return { income: projIncome, expense: projExpense, balance: projIncome - projExpense }
   }
 
