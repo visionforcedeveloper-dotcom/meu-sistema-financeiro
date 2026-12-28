@@ -652,6 +652,8 @@ interface FormProps {
 }
 
 function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, onSave }: FormProps) {
+  const { accounts, categories, creditCards } = useData()
+
   const linkedRecurring = transaction
     ? (transaction.recurring_id
         ? recurringTransactions.find((r) => r.id === transaction.recurring_id)
@@ -664,23 +666,38 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
   const [amount, setAmount] = useState(transaction ? String(transaction.amount) : '')
   const [date, setDate] = useState(transaction?.date || todayISO())
   const [status, setStatus] = useState<TransactionStatus>(transaction?.status || 'pending')
+  const [categoryId, setCategoryId] = useState(transaction?.category_id || '')
+  const [accountId, setAccountId] = useState(transaction?.account_id || '')
+  const [creditCardId, setCreditCardId] = useState(transaction?.credit_card_id || '')
+  const [paymentMethod, setPaymentMethod] = useState(transaction?.payment_method || '')
 
   // Recorrência
   const [isRecurring, setIsRecurring] = useState(!!linkedRecurring)
   const [recurringPeriod, setRecurringPeriod] = useState<RecurringPeriod>(
     (linkedRecurring?.period as RecurringPeriod) || 'monthly',
   )
-  // Dia do vencimento mensal — usa o due_day do recorrente se existir, senão extrai da data
   const [dueDay, setDueDay] = useState(
     linkedRecurring?.due_day
       ? String(linkedRecurring.due_day)
       : String(new Date(transaction?.date || todayISO()).getDate()),
   )
   const [recurringEndDate, setRecurringEndDate] = useState(linkedRecurring?.end_date || '')
-  // Pagamento automático mês a mês: lança e paga sozinho no dia do vencimento
   const [autoPay, setAutoPay] = useState(linkedRecurring?.auto_pay ?? false)
 
   const [saving, setSaving] = useState(false)
+
+  // Categorias de despesa
+  const expenseCategories = categories.filter((c) => !c.parent_id && c.type === 'expense')
+
+  // Método de pagamento: se cartão selecionado, forçar crédito
+  const paymentMethods = [
+    { value: 'pix', label: 'Pix' },
+    { value: 'debit', label: 'Débito automático' },
+    { value: 'credit_card', label: 'Crédito' },
+    { value: 'cash', label: 'Dinheiro' },
+    { value: 'boleto', label: 'Boleto' },
+    { value: 'transfer', label: 'Transferência' },
+  ]
 
   const handleSave = async () => {
     if (!description || !amount) return
@@ -688,15 +705,14 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
     try {
       const dueDayInt = Math.max(1, Math.min(31, parseInt(dueDay) || 1))
 
-      // Para transação: usa a data informada
       const txData: Partial<Transaction> = {
         description,
         amount: parseFloat(amount),
         date,
-        category_id: null,
-        account_id: null,
-        credit_card_id: null,
-        payment_method: null,
+        category_id: categoryId || null,
+        account_id: accountId || null,
+        credit_card_id: creditCardId || null,
+        payment_method: paymentMethod || null,
         status,
         payment_date: status === 'paid' ? todayISO() : null,
         observation: null,
@@ -711,8 +727,8 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
         start_date: linkedRecurring?.start_date || date,
         end_date: recurringEndDate || null,
         auto_pay: autoPay,
-        category_id: null,
-        account_id: null,
+        category_id: categoryId || null,
+        account_id: accountId || null,
       } : undefined
 
       await onSave(txData, recurringData, linkedRecurring?.id)
@@ -727,51 +743,138 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
     <Modal open={true} onClose={onClose} title={transaction ? 'Editar Despesa' : 'Nova Despesa'} size="md">
       <div className="space-y-4">
 
+        {/* Descrição */}
         <div>
           <label className="label">Descrição</label>
-          <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex: Aluguel" className="input" autoFocus />
+          <input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Ex: Aluguel, Netflix, Mercado…"
+            className="input"
+            autoFocus
+          />
         </div>
 
+        {/* Valor + Data */}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Valor (R$)</label>
-            <input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" className="input" />
+            <input
+              type="number"
+              step="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0,00"
+              className="input font-mono"
+            />
           </div>
           <div>
-            <label className="label">Data do lançamento</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input" />
+            <label className="label">Data</label>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="input"
+            />
           </div>
         </div>
+
+        {/* Categoria + Conta */}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label">Categoria</label>
+            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="input">
+              <option value="">Sem categoria</option>
+              {expenseCategories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Conta</label>
+            <select value={accountId} onChange={(e) => setAccountId(e.target.value)} className="input">
+              <option value="">Sem conta</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.name}{a.bank ? ` · ${a.bank}` : ''}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Cartão + Forma de pagamento */}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label">Cartão de crédito</label>
+            <select
+              value={creditCardId}
+              onChange={(e) => {
+                setCreditCardId(e.target.value)
+                if (e.target.value) setPaymentMethod('credit_card')
+              }}
+              className="input"
+            >
+              <option value="">Nenhum</option>
+              {creditCards.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Forma de pagamento</label>
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="input">
+              <option value="">Selecione…</option>
+              {paymentMethods.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Débito automático / Cartão — destaque visual */}
+        {(paymentMethod === 'debit' || creditCardId) && (
+          <div className={cn(
+            'flex items-center gap-3 rounded-xl px-3.5 py-3 border text-sm',
+            creditCardId
+              ? 'bg-violet-500/10 border-violet-500/30 text-violet-300'
+              : 'bg-blue-500/10 border-blue-500/30 text-blue-300',
+          )}>
+            <span className="text-lg">{creditCardId ? '💳' : '🏦'}</span>
+            <span>
+              {creditCardId
+                ? `Cobrança no cartão ${creditCards.find(c => c.id === creditCardId)?.name ?? ''}`
+                : 'Débito automático — será debitado direto na conta'}
+            </span>
+          </div>
+        )}
 
         {/* ── Toggle Recorrente ── */}
         <div className={cn(
           'rounded-xl border-2 transition-all overflow-hidden',
-          isRecurring ? 'border-purple-300 dark:border-purple-700' : 'border-gray-200 dark:border-gray-700',
+          isRecurring ? 'border-purple-500/50' : 'border-white/10',
         )}>
           <button
             type="button"
             onClick={() => setIsRecurring(!isRecurring)}
-            className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+            className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-colors"
           >
             <div className="flex items-center gap-2.5">
               <div className={cn(
                 'w-8 h-8 rounded-lg flex items-center justify-center transition-colors',
-                isRecurring ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-400',
+                isRecurring ? 'bg-purple-500/20 text-purple-400' : 'bg-white/10 text-gray-400',
               )}>
                 <Repeat size={16} />
               </div>
               <div className="text-left">
-                <p className="text-sm font-medium">Repetir automaticamente</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {isRecurring
-                    ? 'Repete todo mês — opcionalmente paga sozinha no vencimento'
-                    : 'Lançamento único'}
+                <p className="text-sm font-medium text-gray-200">Repetir automaticamente</p>
+                <p className="text-xs text-gray-500">
+                  {isRecurring ? 'Repete todo mês — opcionalmente paga sozinha no vencimento' : 'Lançamento único'}
                 </p>
               </div>
             </div>
             <div className={cn(
               'relative w-11 h-6 rounded-full transition-colors shrink-0',
-              isRecurring ? 'bg-purple-500' : 'bg-gray-300 dark:bg-gray-600',
+              isRecurring ? 'bg-purple-500' : 'bg-gray-700',
             )}>
               <div className={cn(
                 'absolute top-1 w-4 h-4 rounded-full bg-white transition-transform',
@@ -781,7 +884,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
           </button>
 
           {isRecurring && (
-            <div className="px-4 pb-4 pt-1 space-y-3 bg-purple-50/50 dark:bg-purple-900/10 border-t border-purple-200 dark:border-purple-800">
+            <div className="px-4 pb-4 pt-2 space-y-3 border-t border-purple-500/20 bg-purple-500/5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="label">Periodicidade</label>
@@ -802,40 +905,49 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
                     className="input"
                     placeholder="Ex: 10"
                   />
-                  <p className="text-xs text-gray-400 mt-1">Todo dia {dueDay} do mês</p>
+                  <p className="text-xs text-gray-500 mt-1">Todo dia {dueDay || '—'} do mês</p>
                 </div>
               </div>
+
               <div>
                 <label className="label">
-                  Data final <span className="text-xs text-gray-400 font-normal">(quando para de se repetir)</span>
+                  Data final
+                  <span className="text-xs text-gray-500 font-normal ml-1">(quando para de se repetir)</span>
                 </label>
-                <input type="date" value={recurringEndDate} onChange={(e) => setRecurringEndDate(e.target.value)} className="input" />
-                {recurringEndDate && (
-                  <button type="button" onClick={() => setRecurringEndDate('')} className="text-xs text-gray-400 hover:text-red-500 mt-1">
-                    Remover data final
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={recurringEndDate}
+                    onChange={(e) => setRecurringEndDate(e.target.value)}
+                    className="input flex-1"
+                  />
+                  {recurringEndDate && (
+                    <button
+                      type="button"
+                      onClick={() => setRecurringEndDate('')}
+                      className="text-xs text-gray-500 hover:text-red-400 whitespace-nowrap transition-colors"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* ── Pagamento automático mês a mês ── */}
+              {/* Pagamento automático */}
               <div className={cn(
-                'flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors',
-                autoPay
-                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20'
-                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900',
+                'flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors',
+                autoPay ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-white/10 bg-white/5',
               )}>
                 <div className="flex items-center gap-2.5">
                   <div className={cn(
-                    'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors',
-                    autoPay
-                      ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-400',
+                    'w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
+                    autoPay ? 'bg-emerald-500/20 text-emerald-400' : 'bg-white/10 text-gray-400',
                   )}>
                     <Zap size={15} />
                   </div>
-                  <div className="text-left">
-                    <p className="text-sm font-medium">Pagamento automático</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <div>
+                    <p className="text-sm font-medium text-gray-200">Pagamento automático</p>
+                    <p className="text-xs text-gray-500">
                       {autoPay
                         ? `Lança e paga sozinho todo dia ${dueDay || '—'} do mês`
                         : 'Paga automaticamente no dia do vencimento'}
@@ -849,7 +961,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
                   onClick={() => setAutoPay(!autoPay)}
                   className={cn(
                     'relative w-11 h-6 rounded-full transition-colors shrink-0',
-                    autoPay ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600',
+                    autoPay ? 'bg-emerald-500' : 'bg-gray-700',
                   )}
                 >
                   <span className={cn(
@@ -862,21 +974,60 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
           )}
         </div>
 
+        {/* Status */}
         <div>
           <label className="label">Status</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value as TransactionStatus)} className="input">
-            <option value="pending">Pendente</option>
-            <option value="paid">Pago</option>
-          </select>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setStatus('pending')}
+              className={cn(
+                'flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-all',
+                status === 'pending'
+                  ? 'bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/50'
+                  : 'bg-white/5 text-gray-500 hover:text-gray-300 hover:bg-white/8',
+              )}
+            >
+              ⏱ Pendente
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatus('paid')}
+              className={cn(
+                'flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-all',
+                status === 'paid'
+                  ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/50'
+                  : 'bg-white/5 text-gray-500 hover:text-gray-300 hover:bg-white/8',
+              )}
+            >
+              ✅ Pago
+            </button>
+          </div>
         </div>
 
-        <div className="flex gap-2">
-          <button onClick={onClose} className="btn-secondary flex-1">Cancelar</button>
-          <button onClick={handleSave} disabled={saving || !description || !amount} className="btn-danger flex-1">
-            {saving ? 'Salvando...' : isRecurring ? (linkedRecurring ? 'Salvar alterações' : 'Salvar e repetir') : 'Salvar'}
+        {/* Ações */}
+        <div className="flex gap-3 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-3 rounded-xl text-sm font-medium text-gray-400 bg-white/5 hover:bg-white/10 hover:text-gray-200 transition-all"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving || !description || !amount}
+            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {saving
+              ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              : isRecurring
+                ? (linkedRecurring ? '💾 Salvar alterações' : '🔁 Salvar e repetir')
+                : '💾 Salvar despesa'
+            }
           </button>
         </div>
       </div>
     </Modal>
   )
-}
