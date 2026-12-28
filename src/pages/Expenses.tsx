@@ -840,7 +840,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
               ? 'bg-violet-500/10 border-violet-500/30 text-violet-300'
               : 'bg-blue-500/10 border-blue-500/30 text-blue-300',
           )}>
-            <span className="text-lg">{creditCardId ? '💳' : '🏦'}</span>
+            <span className="text-lg">{creditCardId ? '' : ''}</span>
             <span>
               {creditCardId
                 ? `Cobrança no cartão ${creditCards.find(c => c.id === creditCardId)?.name ?? ''}`
@@ -951,7 +951,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
               {/* Resumo do período */}
               {(recurringStartDate || recurringEndDate) && (
                 <div className="flex items-center gap-2 text-xs text-gray-400 bg-white/5 rounded-xl px-3 py-2">
-                  <span>📅</span>
+                  <span></span>
                   <span>
                     {recurringStartDate
                       ? `Começa em ${new Date(recurringStartDate + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })}`
@@ -1018,7 +1018,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
                   : 'bg-white/5 text-gray-500 hover:text-gray-300 hover:bg-white/8',
               )}
             >
-              ⏱ Pendente
+              Pendente
             </button>
             <button
               type="button"
@@ -1030,7 +1030,7 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
                   : 'bg-white/5 text-gray-500 hover:text-gray-300 hover:bg-white/8',
               )}
             >
-              ✅ Pago
+              Pago
             </button>
           </div>
         </div>
@@ -1053,11 +1053,12 @@ function ExpenseFormModal({ transaction, recurringTransactions = [], onClose, on
             {saving
               ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               : isRecurring
-                ? (linkedRecurring ? '💾 Salvar alterações' : '🔁 Salvar e repetir')
-                : '💾 Salvar despesa'
+                ? (linkedRecurring ? 'Salvar alterações' : 'Salvar e repetir')
+                : 'Salvar despesa'
             }
           </button>
         </div>
       </div>
     </Modal>
   )
+}
