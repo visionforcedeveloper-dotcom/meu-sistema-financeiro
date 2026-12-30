@@ -6,6 +6,7 @@ import {
 import {
   TrendingUp, TrendingDown, Wallet, PiggyBank,
   AlertCircle, Receipt, ArrowUpRight, ArrowDownRight,
+  CalendarDays,
 } from 'lucide-react'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
