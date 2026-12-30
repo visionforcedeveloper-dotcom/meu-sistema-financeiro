@@ -134,8 +134,8 @@ export default function Layout({ children, onQuickAdd }: LayoutProps) {
       )}
 
       {/* ── Main Content ── */}
-      <div className="flex-1 lg:ml-64 flex flex-col min-h-screen bg-[#0f1117]">
-        <main className="flex-1 pt-14 lg:pt-0 pb-20 lg:pb-6 px-4 lg:px-8">
+      <div className="flex-1 lg:ml-64 flex flex-col min-h-screen bg-[#0f1117] overflow-x-hidden">
+        <main className="flex-1 pt-14 lg:pt-0 pb-20 lg:pb-6 px-4 lg:px-8 overflow-x-hidden">
           {children}
         </main>
       </div>
