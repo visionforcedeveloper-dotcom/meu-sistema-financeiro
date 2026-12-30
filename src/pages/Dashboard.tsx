@@ -268,6 +268,10 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
         billsPending={billsPending}
         billsOverdue={billsOverdue}
         prevData={prevData}
+        transactions={transactions}
+        month={month}
+        year={year}
+        getCategoryName={getCategoryName}
       />
 
       {!hasData ? (
@@ -829,66 +833,45 @@ interface TickerProps {
   billsPending: number
   billsOverdue: number
   prevData: { income: number; expense: number; balance: number }
+  transactions: TxList
+  month: number
+  year: number
+  getCategoryName: (id: string | null) => string
 }
 
-function FinanceTicker({ monthIncome, monthExpense, monthBalance, billsPending, billsOverdue, prevData }: TickerProps) {
+function FinanceTicker({
+  monthIncome, monthExpense, monthBalance,
+  billsPending, billsOverdue, prevData,
+  transactions, month, year, getCategoryName,
+}: TickerProps) {
   const incomeDiff  = prevData.income  > 0 ? ((monthIncome  - prevData.income)  / prevData.income)  * 100 : 0
   const expenseDiff = prevData.expense > 0 ? ((monthExpense - prevData.expense) / prevData.expense) * 100 : 0
   const balanceDiff = prevData.balance !== 0 ? ((monthBalance - prevData.balance) / Math.abs(prevData.balance)) * 100 : 0
 
-  const items = [
-    {
-      label: 'RECEITA',
-      value: formatCurrency(monthIncome),
-      diff: incomeDiff,
-      positive: incomeDiff >= 0,
-      icon: '↑',
-      color: '#22c55e',
-    },
-    {
-      label: 'DESPESAS',
-      value: formatCurrency(monthExpense),
-      diff: expenseDiff,
-      positive: expenseDiff <= 0,
-      icon: '↓',
-      color: '#ef4444',
-    },
-    {
-      label: 'SOBRA',
-      value: formatCurrency(monthBalance),
-      diff: balanceDiff,
-      positive: monthBalance >= 0,
-      icon: monthBalance >= 0 ? '▲' : '▼',
-      color: monthBalance >= 0 ? '#6366f1' : '#ef4444',
-    },
-    {
-      label: 'A PAGAR',
-      value: formatCurrency(billsPending),
-      diff: null,
-      positive: billsPending === 0,
-      icon: '●',
-      color: '#f59e0b',
-    },
-    {
-      label: 'VENCIDAS',
-      value: formatCurrency(billsOverdue),
-      diff: null,
-      positive: billsOverdue === 0,
-      icon: '●',
-      color: billsOverdue > 0 ? '#a855f7' : '#22c55e',
-    },
-    {
-      label: 'SALDO MÊS',
-      value: (monthBalance >= 0 ? '+' : '') + formatCurrency(monthBalance),
-      diff: balanceDiff,
-      positive: monthBalance >= 0,
-      icon: monthBalance >= 0 ? '▲' : '▼',
-      color: monthBalance >= 0 ? '#22c55e' : '#ef4444',
-    },
+  // Resumos financeiros
+  const summaryItems = [
+    { label: 'RECEITA',   value: formatCurrency(monthIncome),   diff: incomeDiff,  positive: incomeDiff >= 0,   color: '#22c55e' },
+    { label: 'DESPESAS',  value: formatCurrency(monthExpense),  diff: expenseDiff, positive: expenseDiff <= 0,  color: '#ef4444' },
+    { label: 'SOBRA',     value: (monthBalance >= 0 ? '+' : '') + formatCurrency(monthBalance), diff: balanceDiff, positive: monthBalance >= 0, color: monthBalance >= 0 ? '#6366f1' : '#ef4444' },
+    { label: 'A PAGAR',   value: formatCurrency(billsPending),  diff: null, positive: billsPending === 0,  color: '#f59e0b' },
+    { label: 'VENCIDAS',  value: formatCurrency(billsOverdue),  diff: null, positive: billsOverdue === 0,  color: billsOverdue > 0 ? '#a855f7' : '#22c55e' },
+    { label: 'SALDO MÊS', value: (monthBalance >= 0 ? '+' : '') + formatCurrency(monthBalance), diff: balanceDiff, positive: monthBalance >= 0, color: monthBalance >= 0 ? '#22c55e' : '#ef4444' },
   ]
 
-  // Duplica para loop contínuo
-  const doubled = [...items, ...items, ...items]
+  // Despesas individuais do mês atual ordenadas por valor
+  const monthExpenses = transactions
+    .filter((t) => t.type === 'expense' && isSameMonth(t.date, month, year))
+    .sort((a, b) => b.amount - a.amount)
+
+  // Monta a lista completa: resumos + separador + despesas individuais
+  const allItems: { type: 'summary' | 'expense' | 'divider'; data?: any }[] = [
+    ...summaryItems.map(d => ({ type: 'summary' as const, data: d })),
+    { type: 'divider' },
+    ...monthExpenses.map(t => ({ type: 'expense' as const, data: t })),
+  ]
+
+  // Triplica para loop contínuo
+  const looped = [...allItems, ...allItems, ...allItems]
 
   return (
     <div
@@ -902,34 +885,58 @@ function FinanceTicker({ monthIncome, monthExpense, monthBalance, billsPending, 
         style={{ background: 'linear-gradient(to left, #0f1117, transparent)' }} />
 
       {/* Track animado */}
-      <div className="ticker-track flex gap-0">
-        {doubled.map((item, i) => (
-          <div key={i} className="flex items-center gap-3 px-6 border-r border-white/8 shrink-0">
-            {/* Label */}
-            <span className="text-[10px] font-bold tracking-widest text-gray-500">
-              {item.label}
-            </span>
-            {/* Valor */}
-            <span className="text-sm font-bold" style={{ color: item.color }}>
-              {item.value}
-            </span>
-            {/* Variação */}
-            {item.diff !== null && (
-              <span className={cn(
-                'flex items-center gap-0.5 text-xs font-semibold',
-                item.positive ? 'text-emerald-400' : 'text-red-400',
-              )}>
-                {item.positive ? '▲' : '▼'}
-                {Math.abs(item.diff).toFixed(1)}%
+      <div className="ticker-track flex items-center gap-0">
+        {looped.map((item, i) => {
+          if (item.type === 'divider') {
+            return (
+              <div key={i} className="flex items-center px-4 shrink-0">
+                <div className="w-px h-5 bg-white/15" />
+              </div>
+            )
+          }
+
+          if (item.type === 'summary') {
+            const d = item.data
+            return (
+              <div key={i} className="flex items-center gap-2 px-5 border-r border-white/8 shrink-0">
+                <span className="text-[10px] font-bold tracking-widest text-gray-500">{d.label}</span>
+                <span className="text-sm font-bold" style={{ color: d.color }}>{d.value}</span>
+                {d.diff !== null && (
+                  <span className={cn('flex items-center gap-0.5 text-[10px] font-semibold', d.positive ? 'text-emerald-400' : 'text-red-400')}>
+                    {d.positive ? '▲' : '▼'}{Math.abs(d.diff).toFixed(1)}%
+                  </span>
+                )}
+              </div>
+            )
+          }
+
+          // Despesa individual
+          const t = item.data
+          const statusColor = t.status === 'paid' ? '#22c55e' : t.status === 'overdue' ? '#a855f7' : '#f59e0b'
+          const statusLabel = t.status === 'paid' ? 'PAGO' : t.status === 'overdue' ? 'VENCIDO' : 'PENDENTE'
+          return (
+            <div key={i} className="flex items-center gap-2.5 px-5 border-r border-white/8 shrink-0">
+              {/* Bolinha de status */}
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: statusColor }} />
+              {/* Nome da despesa */}
+              <span className="text-[11px] text-gray-300 font-medium max-w-[140px] truncate">
+                {t.description}
               </span>
-            )}
-            {item.diff === null && (
-              <span className="text-xs" style={{ color: item.color }}>
-                {item.icon}
+              {/* Categoria */}
+              <span className="text-[10px] text-gray-600">
+                {getCategoryName(t.category_id)}
               </span>
-            )}
-          </div>
-        ))}
+              {/* Valor */}
+              <span className="text-sm font-bold text-red-400">
+                {formatCurrency(t.amount)}
+              </span>
+              {/* Status badge */}
+              <span className="text-[9px] font-bold tracking-wider" style={{ color: statusColor }}>
+                {statusLabel}
+              </span>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
