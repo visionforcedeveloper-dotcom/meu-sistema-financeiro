@@ -126,8 +126,10 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
 
   const { month, year: currentYear } = getCurrentMonth()
   const [selectedYear, setSelectedYear] = useState(currentYear)
-  const [chartPeriod, setChartPeriod] = useState<'year' | 3 | 6 | 12>(12)
+  const [chartPeriod, setChartPeriod] = useState<'year' | 3 | 6 | 12 | 'custom'>(12)
   const [chartType, setChartType] = useState<'line' | 'candle'>('line')
+  const [customStart, setCustomStart] = useState('')
+  const [customEnd, setCustomEnd] = useState('')
 
   const availableYears = Array.from({ length: 7 }, (_, i) => currentYear - 3 + i)
 
@@ -201,6 +203,37 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
   const chartData = useMemo(() => {
     if (chartPeriod === 'year') return annualData
 
+    if (chartPeriod === 'custom') {
+      if (!customStart || !customEnd) return annualData
+      const [sy, sm] = customStart.split('-').map(Number)
+      const [ey, em] = customEnd.split('-').map(Number)
+      const result = []
+      let m = sm, y = sy
+      while (y < ey || (y === ey && m <= em)) {
+        const d = new Date(y, m - 1, 1)
+        const data = buildMonthData(m, y, transactions, recurringTransactions, month, currentYear)
+        const goalValue = financialGoals
+          .filter(g => !g.deadline || g.deadline >= `${y}-${String(m).padStart(2, '0')}-01`)
+          .reduce((s, g) => s + g.target_amount, 0)
+        result.push({
+          month: format(d, 'MMM/yy', { locale: ptBR }).replace('.', ''),
+          m, y,
+          income: data.income,
+          expense: data.expense,
+          balance: data.balance,
+          goal: goalValue,
+          accumulated: 0,
+          isCurrent: m === month && y === currentYear,
+          isFuture: y > currentYear || (y === currentYear && m > month),
+          isPast: y < currentYear || (y === currentYear && m < month),
+        })
+        m++
+        if (m > 12) { m = 1; y++ }
+        if (result.length > 60) break
+      }
+      return result
+    }
+
     // Próximos N meses a partir do mês atual (inclusive)
     const months = chartPeriod as number
     return Array.from({ length: months }, (_, i) => {
@@ -224,7 +257,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
         isPast: y < currentYear || (y === currentYear && m < month),
       }
     })
-  }, [annualData, chartPeriod, transactions, recurringTransactions, financialGoals, month, currentYear])
+  }, [annualData, chartPeriod, customStart, customEnd, transactions, recurringTransactions, financialGoals, month, currentYear])
 
   // ── Últimas movimentações ──────────────────────────────────────────────
   const recentTransactions = transactions.slice(0, 5)
@@ -410,11 +443,12 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
                 {/* Período */}
                 <div className="flex rounded-lg bg-gray-100 dark:bg-gray-800 p-0.5 text-xs font-medium">
                   {([
-                    { value: 3,      label: '3 meses' },
-                    { value: 6,      label: '6 meses' },
-                    { value: 12,     label: '12 meses' },
-                    { value: 'year', label: 'Este ano' },
-                  ] as { value: 'year' | 3 | 6 | 12; label: string }[]).map((p) => (
+                    { value: 3,        label: '3 meses' },
+                    { value: 6,        label: '6 meses' },
+                    { value: 12,       label: '12 meses' },
+                    { value: 'year',   label: 'Este ano' },
+                    { value: 'custom', label: 'Custom' },
+                  ] as { value: 'year' | 3 | 6 | 12 | 'custom'; label: string }[]).map((p) => (
                     <button
                       key={String(p.value)}
                       onClick={() => setChartPeriod(p.value)}
@@ -429,11 +463,32 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
                     </button>
                   ))}
                 </div>
+
+                {/* Seletor de ano (modo Este ano) */}
                 {chartPeriod === 'year' && (
                   <div className="flex items-center gap-1">
                     <button onClick={() => setSelectedYear(y => y - 1)} className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500">‹</button>
                     <span className="text-sm font-semibold w-10 text-center">{selectedYear}</span>
                     <button onClick={() => setSelectedYear(y => y + 1)} className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500">›</button>
+                  </div>
+                )}
+
+                {/* Seletor de mês início/fim (modo Custom) */}
+                {chartPeriod === 'custom' && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="month"
+                      value={customStart}
+                      onChange={(e) => setCustomStart(e.target.value)}
+                      className="input py-1 text-xs w-32"
+                    />
+                    <span className="text-gray-500 text-xs">até</span>
+                    <input
+                      type="month"
+                      value={customEnd}
+                      onChange={(e) => setCustomEnd(e.target.value)}
+                      className="input py-1 text-xs w-32"
+                    />
                   </div>
                 )}
                 <div className="hidden sm:flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
