@@ -8,6 +8,7 @@ import TransactionModal from './components/TransactionModal'
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Income    = lazy(() => import('./pages/Income'))
 const Expenses  = lazy(() => import('./pages/Expenses'))
+const Goals     = lazy(() => import('./pages/Goals'))
 
 function LoadingFallback() {
   return (
@@ -35,6 +36,7 @@ export default function App() {
               <Route path="/"         element={<Dashboard onQuickAdd={openModal} />} />
               <Route path="/income"   element={<Income />} />
               <Route path="/expenses" element={<Expenses />} />
+              <Route path="/goals"    element={<Goals />} />
               <Route path="*"         element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

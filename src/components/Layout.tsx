@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   TrendingUp,
   TrendingDown,
+  Target,
   Moon,
   Sun,
   Menu,
@@ -15,9 +16,10 @@ import { useTheme } from '../context/ThemeContext'
 import { cn } from '../lib/utils'
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/income', label: 'Receitas', icon: TrendingUp },
-  { path: '/expenses', label: 'Despesas', icon: TrendingDown },
+  { path: '/',         label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/income',   label: 'Receitas',  icon: TrendingUp },
+  { path: '/expenses', label: 'Despesas',  icon: TrendingDown },
+  { path: '/goals',    label: 'Metas',     icon: Target },
 ]
 
 interface LayoutProps {
