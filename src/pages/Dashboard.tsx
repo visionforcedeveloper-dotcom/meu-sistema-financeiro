@@ -118,6 +118,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
   const {
     transactions,
     recurringTransactions,
+    financialGoals,
     loading,
     getCategoryName,
   } = useData()
@@ -173,6 +174,10 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
       const data = buildMonthData(m, selectedYear, transactions, recurringTransactions, month, currentYear)
       runningBalance += data.balance
 
+      const goalValue = financialGoals
+        .filter(g => !g.deadline || g.deadline >= `${selectedYear}-${String(m).padStart(2, '0')}-01`)
+        .reduce((s, g) => s + g.target_amount, 0)
+
       return {
         month: format(new Date(selectedYear, i), 'MMM', { locale: ptBR }).replace('.', ''),
         monthFull: format(new Date(selectedYear, i), 'MMMM', { locale: ptBR }),
@@ -181,6 +186,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
         income: data.income,
         expense: data.expense,
         balance: data.balance,
+        goal: goalValue,
         accumulated: runningBalance,
         isCurrent,
         isFuture,
@@ -188,7 +194,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
       }
     })
     return rows
-  }, [transactions, recurringTransactions, month, currentYear, selectedYear])
+  }, [transactions, recurringTransactions, financialGoals, month, currentYear, selectedYear])
 
   // ── Dados dos gráficos — respeitam o período selecionado ───────────────
   const chartData = useMemo(() => {
@@ -201,19 +207,23 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
       const m = d.getMonth() + 1
       const y = d.getFullYear()
       const data = buildMonthData(m, y, transactions, recurringTransactions, month, currentYear)
+      const goalValue = financialGoals
+        .filter(g => !g.deadline || g.deadline >= `${y}-${String(m).padStart(2, '0')}-01`)
+        .reduce((s, g) => s + g.target_amount, 0)
       return {
         month: format(d, 'MMM/yy', { locale: ptBR }).replace('.', ''),
         m, y,
         income: data.income,
         expense: data.expense,
         balance: data.balance,
+        goal: goalValue,
         accumulated: 0,
         isCurrent: m === month && y === currentYear,
         isFuture: y > currentYear || (y === currentYear && m > month),
         isPast: y < currentYear || (y === currentYear && m < month),
       }
     })
-  }, [annualData, chartPeriod, transactions, recurringTransactions, month, currentYear])
+  }, [annualData, chartPeriod, transactions, recurringTransactions, financialGoals, month, currentYear])
 
   // ── Últimas movimentações ──────────────────────────────────────────────
   const recentTransactions = transactions.slice(0, 5)
@@ -429,6 +439,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
                   <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-green-500 inline-block" />Receita</span>
                   <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-red-500 inline-block" />Despesas</span>
                   <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-brand-500 inline-block" />Sobra</span>
+                  <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-pink-500 inline-block" />Metas</span>
                 </div>
               </div>
             </div>
@@ -454,6 +465,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
                   <Line type="monotone" dataKey="income"  name="Receita"  stroke="#22c55e" strokeWidth={2.5} dot={{ r: 3, fill: '#22c55e', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
                   <Line type="monotone" dataKey="expense" name="Despesas" stroke="#ef4444" strokeWidth={2.5} dot={{ r: 3, fill: '#ef4444', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
                   <Line type="monotone" dataKey="balance" name="Sobra"    stroke="#6366f1" strokeWidth={2.5} strokeDasharray="5 3" dot={{ r: 3, fill: '#6366f1', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
+                  <Line type="monotone" dataKey="goal" name="Metas" stroke="#ec4899" strokeWidth={2} strokeDasharray="4 2" dot={{ r: 2, fill: '#ec4899', strokeWidth: 0 }} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
@@ -494,6 +506,7 @@ export default function Dashboard({ onQuickAdd }: DashboardProps) {
                   </Bar>
                   {/* Linha de sobra */}
                   <Line type="monotone" dataKey="balance" name="Sobra" stroke="#6366f1" strokeWidth={2} strokeDasharray="5 3" dot={{ r: 3, fill: '#6366f1', strokeWidth: 0 }} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} />
+                  <Line type="monotone" dataKey="goal" name="Metas" stroke="#ec4899" strokeWidth={2} strokeDasharray="4 2" dot={{ r: 2, fill: '#ec4899', strokeWidth: 0 }} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             )}
